@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Navigate, Outlet } from 'react-router';
 
 import { type Role, roleAtLeast } from '../../features/auth/roles';
@@ -14,9 +14,12 @@ export function RequireRole({ minRole }: { minRole: Role }) {
   const { user } = useAuth();
   const notify = useNotify();
   const allowed = !!user && roleAtLeast(user.role, minRole);
+  // Защита от двойного вызова эффекта в StrictMode (dev).
+  const notifiedRef = useRef(false);
 
   useEffect(() => {
-    if (!allowed) {
+    if (!allowed && !notifiedRef.current) {
+      notifiedRef.current = true;
       notify('Недостаточно прав для этой страницы', { severity: 'error' });
     }
   }, [allowed, notify]);
