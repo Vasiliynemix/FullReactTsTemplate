@@ -8,7 +8,7 @@ import { useAuth } from '../../features/auth/useAuth';
 import { useNotify } from '../feedback/useNotify';
 
 // Минимальная роль для доступа КО ВСЕМУ приложению. Кто ниже — выкидываем.
-const APP_MIN_ROLE = Role.MANAGER;
+const APP_MIN_ROLE = Role.USER;
 
 /** Полноэкранный лоадер на время проверки сессии. */
 function ScreenLoader() {

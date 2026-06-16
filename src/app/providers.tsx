@@ -1,19 +1,11 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { lazy, type ReactNode, Suspense } from 'react';
+import type { ReactNode } from 'react';
 
 import { NotificationProvider } from '../components/feedback/NotificationProvider';
+import { BottomNavProvider } from '../components/layout/BottomNavProvider';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { queryClient } from '../lib/queryClient';
 import { ThemeRegistry } from '../theme/ThemeRegistry';
-
-// Devtools только в dev и лениво — чтобы не попадали в прод-бандл.
-const ReactQueryDevtools = import.meta.env.DEV
-  ? lazy(() =>
-      import('@tanstack/react-query-devtools').then(module => ({
-        default: module.ReactQueryDevtools,
-      })),
-    )
-  : null;
 
 /**
  * Единая точка композиции провайдеров уровня приложения: данные (React Query),
@@ -25,13 +17,10 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <QueryClientProvider client={queryClient}>
       <ThemeRegistry>
         <NotificationProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <BottomNavProvider>{children}</BottomNavProvider>
+          </AuthProvider>
         </NotificationProvider>
-        {ReactQueryDevtools && (
-          <Suspense>
-            <ReactQueryDevtools initialIsOpen={false} />
-          </Suspense>
-        )}
       </ThemeRegistry>
     </QueryClientProvider>
   );

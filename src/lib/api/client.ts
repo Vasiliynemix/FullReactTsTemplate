@@ -1,7 +1,7 @@
 import { ApiError } from './ApiError';
 import { API_BASE_URL, API_PREFIX } from './config';
 import { tokenStore } from './tokenStore';
-import type { ApiEnvelope, TokenPair } from './types';
+import type { ApiEnvelope, ResponseMeta, TokenPair } from './types';
 
 type Query = Record<string, string | number | boolean | undefined | null>;
 
@@ -53,6 +53,10 @@ async function send(
 ): Promise<Response> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    // ngrok-free на запросы из браузера отдаёт HTML-заглушку-предупреждение
+    // вместо ответа API (JSON.parse тогда падает). Этот заголовок её отключает;
+    // для обычного бэкенда он безвреден (неизвестные заголовки игнорируются).
+    'ngrok-skip-browser-warning': 'true',
     ...(options.body !== undefined
       ? { 'Content-Type': 'application/json' }
       : {}),
@@ -82,16 +86,20 @@ async function send(
   }
 }
 
-/** Разбирает конверт ответа: возвращает data при успехе, иначе бросает ApiError. */
-async function unwrap<T>(response: Response): Promise<T> {
+/** Разбирает конверт ответа: возвращает {data, meta} при успехе, иначе бросает ApiError. */
+async function unwrap<T>(
+  response: Response,
+): Promise<{ data: T; meta: ResponseMeta | null }> {
   const text = await response.text();
   const json = text ? (JSON.parse(text) as ApiEnvelope<T>) : null;
 
   if (response.ok) {
     // Успешный конверт с данными.
-    if (json && json.status === true) return json.data;
+    if (json && json.status === true) {
+      return { data: json.data, meta: json.meta ?? null };
+    }
     // EmptyResponse (logout/delete) — тела data нет.
-    return undefined as T;
+    return { data: undefined as T, meta: null };
   }
 
   // Ошибочный конверт единого формата.
@@ -151,14 +159,14 @@ function ensureRefresh(): Promise<TokenPair> {
 }
 
 /**
- * Основной запрос к API. Возвращает уже распакованный `data`.
- * При 401 (истёк access) один раз пытается обновить пару токенов и повторить
- * запрос; если рефреш не удался — чистит токены и шлёт событие разлогина.
+ * Выполняет запрос с обработкой 401: при истёкшем access один раз обновляет
+ * пару токенов и повторяет; если рефреш не удался — чистит токены и шлёт
+ * событие разлогина. Возвращает сырой Response (распаковка — в unwrap).
  */
-export async function apiRequest<T>(
+async function performRequest(
   path: string,
-  options: RequestOptions = {},
-): Promise<T> {
+  options: RequestOptions,
+): Promise<Response> {
   const withAuth = options.auth !== false;
 
   let response = await send(path, options, withAuth);
@@ -178,6 +186,24 @@ export async function apiRequest<T>(
     }
   }
 
+  return response;
+}
+
+/** Запрос к API. Возвращает уже распакованный `data`. */
+export async function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const response = await performRequest(path, options);
+  return (await unwrap<T>(response)).data;
+}
+
+/** То же, но возвращает и `meta` конверта (нужно для пагинации). */
+export async function apiRequestWithMeta<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ data: T; meta: ResponseMeta | null }> {
+  const response = await performRequest(path, options);
   return unwrap<T>(response);
 }
 

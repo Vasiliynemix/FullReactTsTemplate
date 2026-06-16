@@ -4,15 +4,15 @@ import Box from '@mui/material/Box';
 
 import { useColorMode } from '../../theme/useColorMode';
 
-const WIDTH = 58;
-const HEIGHT = 30;
+const WIDTH = 44;
+const HEIGHT = 24;
 const PADDING = 3;
 const THUMB = HEIGHT - PADDING * 2;
 const SHIFT = WIDTH - THUMB - PADDING * 2;
 
 const iconBase = {
   position: 'absolute',
-  fontSize: 16,
+  fontSize: 12,
   transition: 'opacity .3s ease, transform .35s ease',
 };
 

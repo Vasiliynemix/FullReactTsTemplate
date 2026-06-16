@@ -6,16 +6,20 @@ import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { useAuth } from '../../features/auth/useAuth';
 import { appBarSurface } from '../../theme/surfaces';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Logo } from '../ui/Logo';
 import { ThemeToggle } from '../ui/ThemeToggle';
 
 interface HeaderProps {
   /** Открывает мобильную панель навигации. */
   onMenuClick: () => void;
+  /** Скрыть кнопку-гамбургер (когда на мобилке включено нижнее меню). */
+  hideMenuButton?: boolean;
 }
 
 /**
@@ -23,14 +27,19 @@ interface HeaderProps {
  * справа. На мобильных слева добавляется кнопка-гамбургер. Находится в обычном
  * потоке (position: static) — за скрытие при скролле отвечает обёртка в AppLayout.
  */
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ onMenuClick, hideMenuButton }: HeaderProps) {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
+    setLoggingOut(true);
     try {
       await logout();
     } finally {
+      setLoggingOut(false);
+      setConfirmOpen(false);
       navigate('/login', { replace: true });
     }
   };
@@ -53,7 +62,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           color="inherit"
           aria-label="Открыть навигацию"
           onClick={onMenuClick}
-          sx={{ mr: 1, display: { md: 'none' } }}
+          sx={{ mr: 1, display: hideMenuButton ? 'none' : { md: 'none' } }}
         >
           <MenuIcon />
         </IconButton>
@@ -65,13 +74,23 @@ export function Header({ onMenuClick }: HeaderProps) {
             <IconButton
               color="inherit"
               aria-label="Выйти"
-              onClick={handleLogout}
+              onClick={() => setConfirmOpen(true)}
             >
               <LogoutIcon />
             </IconButton>
           </Tooltip>
         </Stack>
       </Toolbar>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Выйти из системы?"
+        message="Текущая сессия останется в «Быстром входе» на странице логина — вернуться можно будет без пароля."
+        confirmLabel="Выйти"
+        loading={loggingOut}
+        onConfirm={handleLogout}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </AppBar>
   );
 }

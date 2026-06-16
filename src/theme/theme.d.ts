@@ -7,11 +7,23 @@ declare module '@mui/material/styles' {
       drawerWidth: number;
       drawerWidthCollapsed: number;
     };
+    /** «Характер» темы: стили кнопок/карточек, которые читают базовые компоненты
+     *  (задаётся пресетом в buildTheme). */
+    vibe: {
+      buttonRadius: number;
+      buttonWeight: number;
+      cardBorder: 'accent' | 'soft' | 'none';
+    };
   }
   interface ThemeOptions {
     layout?: {
       drawerWidth?: number;
       drawerWidthCollapsed?: number;
+    };
+    vibe?: {
+      buttonRadius?: number;
+      buttonWeight?: number;
+      cardBorder?: 'accent' | 'soft' | 'none';
     };
   }
 

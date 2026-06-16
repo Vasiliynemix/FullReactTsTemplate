@@ -3,8 +3,12 @@ import Container from '@mui/material/Container';
 import { useEffect, useRef, useState } from 'react';
 import { Outlet } from 'react-router';
 
+import { Role } from '../../features/auth/roles';
+import { useAuth } from '../../features/auth/useAuth';
 import { useLocalStorageState } from '../../hooks/useLocalStorageState';
+import { useBottomNav } from './bottomNavContext';
 import { Header } from './Header';
+import { MobileBottomNav } from './MobileBottomNav';
 import { Sidebar } from './Sidebar';
 
 /**
@@ -18,6 +22,10 @@ import { Sidebar } from './Sidebar';
  *   вверх; при скролле вверх шапка возвращается.
  */
 export function AppLayout() {
+  const { user } = useAuth();
+  const { enabled: bottomNavPref } = useBottomNav();
+  // Нижнее меню на мобилках — только для роли user (выше менять нельзя).
+  const bottomNav = bottomNavPref && user?.role === Role.USER;
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useLocalStorageState(
     'sidebar:collapsed',
@@ -97,7 +105,11 @@ export function AppLayout() {
           }),
         })}
       >
-        <Header onMenuClick={() => setMobileOpen(open => !open)} />
+        {/* Если включено нижнее меню (роль user) — гамбургер на мобилке прячем. */}
+        <Header
+          onMenuClick={() => setMobileOpen(open => !open)}
+          hideMenuButton={bottomNav}
+        />
       </Box>
 
       {/* Тело: сайдбар + скроллящийся контент. */}
@@ -111,13 +123,40 @@ export function AppLayout() {
         <Box
           component="main"
           ref={scrollRef}
-          sx={{ flex: 1, minWidth: 0, overflowY: 'auto' }}
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+          }}
         >
-          <Container maxWidth="lg" sx={{ py: 4 }}>
+          {/* maxWidth={false} — контент во всю доступную ширину (с боковыми
+              отступами). flex-колонка + minHeight:0 — чтобы страница могла
+              растянуться на высоту и скроллить контент внутри себя (таблицы). */}
+          <Container
+            maxWidth={false}
+            sx={{
+              // На мобиле отступы меньше — больше места под контент (таблицы).
+              py: { xs: 2, sm: 4 },
+              px: { xs: 1.5, sm: 3 },
+              flex: 1,
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
             <Outlet />
+            {/* Гарантированный отступ снизу: padding-bottom контейнера в
+                скролл-области обрезается при переполнении, а спейсер — нет.
+                flexShrink:0 — не схлопывается на страницах с таблицами. */}
+            <Box sx={{ height: { xs: 16, sm: 24 }, flexShrink: 0 }} />
           </Container>
         </Box>
       </Box>
+
+      {/* Нижнее меню (только мобилка + роль user). Само скрывается на md+. */}
+      {bottomNav && <MobileBottomNav />}
     </Box>
   );
 }

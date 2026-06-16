@@ -1,3 +1,4 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Link from '@mui/material/Link';
@@ -5,13 +6,16 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { useNotify } from '../components/feedback/useNotify';
+import { PasswordField } from '../components/ui/PasswordField';
 import { Role } from '../features/auth/roles';
+import { registerSchema, type RegisterValues } from '../features/auth/schemas';
 import { useAuth } from '../features/auth/useAuth';
 import { isApiError } from '../lib/api/ApiError';
+import { applyApiErrorToForm } from '../lib/forms/applyApiErrorToForm';
 
 // Выбор роли — только для демонстрации доступа по ролям (в реале назначение
 // привилегированных ролей закрывают на бэке).
@@ -22,91 +26,145 @@ const ROLE_OPTIONS: { value: Role; label: string }[] = [
 ];
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register: registerUser } = useAuth();
   const notify = useNotify();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<Role>(Role.USER);
-  const [submitting, setSubmitting] = useState(false);
+  const {
+    control,
+    handleSubmit,
+    setError,
+    formState: { isSubmitting },
+  } = useForm<RegisterValues>({
+    resolver: zodResolver(registerSchema),
+    defaultValues: {
+      full_name: '',
+      email: '',
+      password: '',
+      confirm: '',
+      role: Role.USER,
+    },
+  });
 
-  const onSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
+  const onSubmit = handleSubmit(async values => {
     try {
-      await register({ email, password, full_name: fullName, role });
+      // confirm — только для проверки на клиенте, на бэк не шлём.
+      const { confirm: _confirm, ...payload } = values;
+      await registerUser(payload);
       notify('Аккаунт создан', { severity: 'success' });
       navigate('/', { replace: true });
     } catch (error) {
-      notify(
-        isApiError(error) ? error.message : 'Не удалось зарегистрироваться',
-        {
-          severity: 'error',
-        },
-      );
-    } finally {
-      setSubmitting(false);
+      if (!applyApiErrorToForm(error, setError)) {
+        notify(
+          isApiError(error) ? error.message : 'Не удалось зарегистрироваться',
+          { severity: 'error' },
+        );
+      }
     }
-  };
+  });
 
   return (
-    <Stack component="form" spacing={2.5} onSubmit={onSubmit}>
+    <Stack component="form" spacing={2.5} onSubmit={onSubmit} noValidate>
       <Typography variant="h5" sx={{ fontWeight: 700 }}>
         Регистрация
       </Typography>
-      <TextField
-        label="Имя"
-        value={fullName}
-        onChange={event => setFullName(event.target.value)}
-        required
-        fullWidth
-        autoComplete="name"
+
+      <Controller
+        name="full_name"
+        control={control}
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            label="Имя"
+            fullWidth
+            autoComplete="name"
+            error={!!fieldState.error}
+            helperText={fieldState.error?.message}
+          />
+        )}
       />
-      <TextField
-        label="Email"
-        type="email"
-        value={email}
-        onChange={event => setEmail(event.target.value)}
-        required
-        fullWidth
-        autoComplete="email"
+
+      <Controller
+        name="email"
+        control={control}
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            label="Email"
+            type="email"
+            fullWidth
+            autoComplete="email"
+            error={!!fieldState.error}
+            helperText={fieldState.error?.message}
+          />
+        )}
       />
-      <TextField
-        label="Пароль"
-        type="password"
-        value={password}
-        onChange={event => setPassword(event.target.value)}
-        required
-        fullWidth
-        autoComplete="new-password"
+
+      <Controller
+        name="password"
+        control={control}
+        render={({ field, fieldState }) => (
+          <PasswordField
+            {...field}
+            label="Пароль"
+            fullWidth
+            autoComplete="new-password"
+            error={!!fieldState.error}
+            helperText={fieldState.error?.message}
+          />
+        )}
       />
-      <TextField
-        select
-        label="Роль"
-        value={role}
-        onChange={event => setRole(event.target.value as Role)}
-        fullWidth
-        helperText="Для проверки доступа по ролям"
-      >
-        {ROLE_OPTIONS.map(option => (
-          <MenuItem key={option.value} value={option.value}>
-            {option.label}
-          </MenuItem>
-        ))}
-      </TextField>
+
+      <Controller
+        name="confirm"
+        control={control}
+        render={({ field, fieldState }) => (
+          <PasswordField
+            {...field}
+            label="Повторите пароль"
+            fullWidth
+            autoComplete="new-password"
+            error={!!fieldState.error}
+            helperText={fieldState.error?.message}
+          />
+        )}
+      />
+
+      <Controller
+        name="role"
+        control={control}
+        render={({ field, fieldState }) => (
+          <TextField
+            {...field}
+            select
+            label="Роль"
+            fullWidth
+            error={!!fieldState.error}
+            helperText={
+              fieldState.error?.message ?? 'Для проверки доступа по ролям'
+            }
+          >
+            {ROLE_OPTIONS.map(option => (
+              <MenuItem key={option.value} value={option.value}>
+                {option.label}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      />
+
       <Button
         type="submit"
         variant="contained"
         size="large"
-        disabled={submitting}
+        disabled={isSubmitting}
         startIcon={
-          submitting ? <CircularProgress size={18} color="inherit" /> : null
+          isSubmitting ? <CircularProgress size={18} color="inherit" /> : null
         }
       >
         Создать аккаунт
       </Button>
+
       <Typography
         variant="body2"
         color="text.secondary"

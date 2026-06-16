@@ -20,6 +20,9 @@ export function AdminPage() {
             <Typography color="text.secondary">
               Доступно ролям <b>manager</b> и выше.
             </Typography>
+            <Typography color="text.secondary">
+              ID пользователя: {user?.id ?? '—'}
+            </Typography>
             <Chip
               label={`Ваша роль: ${user?.role ?? '—'}`}
               color="secondary"

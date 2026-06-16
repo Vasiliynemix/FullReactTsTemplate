@@ -54,6 +54,9 @@ function NavButton({
           // Сайдбар цветной → текст/иконки белые, hover/active — белым оверлеем.
           sx={{
             px: collapsed ? '16px' : undefined,
+            // В свёрнутом виде центрируем иконку (иначе min-width у ListItemIcon
+            // прижимает её влево и справа появляется лишний отступ).
+            justifyContent: collapsed ? 'center' : undefined,
             color: '#fff',
             '& .MuiListItemIcon-root': { color: 'inherit' },
             '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.1)' },
@@ -64,7 +67,13 @@ function NavButton({
             '&.active .MuiListItemIcon-root': { color: '#fff' },
           }}
         >
-          <ListItemIcon sx={{ mr: collapsed ? 0 : 2 }}>
+          <ListItemIcon
+            sx={{
+              minWidth: collapsed ? 0 : undefined,
+              mr: collapsed ? 0 : 2,
+              justifyContent: 'center',
+            }}
+          >
             {item.icon}
           </ListItemIcon>
           <ListItemText
